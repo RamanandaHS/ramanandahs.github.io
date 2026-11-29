@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Compound Interest Calculator</title>
+<style>
+:root{--bg:#f4f6fa;--card:#fff;--text:#1b2433;--muted:#5b6678;--primary:#14286e;--primary-t:#fff;--border:#cfd6e2;--res-bg:#eaf2f8;--green:#1f6b3a;--err:#b3261e;--gray:#6b7280;
+box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);color-scheme:light}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#10141c;--card:#1a212d;--text:#e6eaf2;--muted:#9aa5b8;--primary:#6f8cff;--primary-t:#0b1020;--border:#334057;--res-bg:#16253a;--green:#6fd08f;--err:#ff8a80;--gray:#4b5563;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#10141c;--card:#1a212d;--text:#e6eaf2;--muted:#9aa5b8;--primary:#6f8cff;--primary-t:#0b1020;--border:#334057;--res-bg:#16253a;--green:#6fd08f;--err:#ff8a80;--gray:#4b5563;color-scheme:dark}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;display:flex;justify-content:center;padding:24px 16px}
+.card{background:var(--card);border:1px solid var(--border);border-radius:14px;padding:24px;width:100%;max-width:520px}
+h1{font-size:1.25rem;color:var(--primary);text-align:center;margin:0 0 20px;letter-spacing:.5px}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:10px;align-items:center;margin-bottom:12px}
+label{font-size:.95rem}
+input,select{width:100%;box-sizing:border-box;padding:9px 10px;font-size:1rem;border:1px solid var(--border);border-radius:8px;background:var(--bg);color:var(--text)}
+input:disabled{opacity:.55;cursor:not-allowed}
+.btns{display:flex;gap:12px;margin:18px 0}
+button{flex:1;padding:11px;font-size:1rem;font-weight:700;border:0;border-radius:8px;cursor:pointer}
+#calc{background:var(--primary);color:var(--primary-t)}
+#clear{background:var(--gray);color:#fff}
+h2{font-size:1rem;color:var(--green);text-align:center;margin:8px 0}
+#result{background:var(--res-bg);border-radius:10px;padding:16px;font-family:Consolas,"Courier New",monospace;font-size:.92rem;white-space:pre-wrap;overflow-x:auto;min-height:150px}
+#result.error{color:var(--err);font-family:inherit;font-size:1rem}
+.hint{font-size:.8rem;color:var(--muted);margin:-4px 0 12px}
+</style>
+</head>
+<body>
+<div class="card">
+  <h1>COMPOUND INTEREST CALCULATOR</h1>
+
+  <div class="row"><label for="mode">Calculate Unknown:</label>
+    <select id="mode">
+      <option value="P">Principal (P)</option>
+      <option value="R">Interest Rate (R)</option>
+      <option value="T">Time (T)</option>
+      <option value="A" selected>Final Amount (A)</option>
+    </select></div>
+  <div class="hint">The selected unknown is disabled; fill in the other three values.</div>
+
+  <div class="row"><label for="P">Principal Amount (Rs.):</label><input id="P" type="number" step="any" inputmode="decimal"></div>
+  <div class="row"><label for="R">Interest Rate (%):</label><input id="R" type="number" step="any" inputmode="decimal"></div>
+  <div class="row"><label for="T">Time (Years):</label><input id="T" type="number" step="any" inputmode="decimal"></div>
+  <div class="row"><label for="A">Final Amount (Rs.):</label><input id="A" type="number" step="any" inputmode="decimal"></div>
+  <div class="row"><label for="freq">Compounding:</label>
+    <select id="freq">
+      <option value="12">Monthly</option>
+      <option value="4">Quarterly</option>
+      <option value="2">Half-Yearly</option>
+      <option value="1" selected>Yearly</option>
+    </select></div>
+
+  <div class="btns"><button id="calc">CALCULATE</button><button id="clear">CLEAR</button></div>
+
+  <h2>CALCULATION RESULTS</h2>
+  <div id="result">Enter three values and click Calculate.</div>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+const ids = ["P","R","T","A"];
+const fmt = (x, d) => x.toLocaleString("en-IN", {minimumFractionDigits: d, maximumFractionDigits: d});
+
+function syncMode(){
+  const m = $("mode").value;
+  ids.forEach(i => { $(i).disabled = (i === m); if (i === m) $(i).value = ""; });
+}
+
+function show(msg, isErr){
+  const r = $("result");
+  r.textContent = msg;
+  r.classList.toggle("error", !!isErr);
+}
+
+function calculate(){
+  const mode = $("mode").value;
+  const n = parseInt($("freq").value, 10);
+  const freqName = $("freq").selectedOptions[0].text;
+  const v = {};
+  ids.forEach(i => { const s = $(i).value.trim(); v[i] = (s === "" || i === mode) ? null : Number(s); });
+
+  const filled = ids.filter(i => i !== mode);
+  if (filled.some(i => v[i] === null || !isFinite(v[i]))) {
+    return show("Please enter exactly three values.\nLeave the selected unknown parameter blank.", true);
+  }
+  let {P, R, T, A} = v;
+
+  if (R !== null && R < 0) return show("Interest rate cannot be negative.", true);
+  if (P !== null && P <= 0) return show("Principal must be greater than zero.", true);
+  if (A !== null && A <= 0) return show("Final amount must be greater than zero.", true);
+  if (T !== null && T < 0) return show("Time cannot be negative.", true);
+
+  if (mode === "A") {
+    A = P * Math.pow(1 + R / (100 * n), n * T);
+  } else if (mode === "P") {
+    P = A / Math.pow(1 + R / (100 * n), n * T);
+  } else if (mode === "R") {
+    if (T <= 0 || A < P) return show("Time must be positive and amount must be at least equal to principal.", true);
+    R = 100 * n * (Math.pow(A / P, 1 / (n * T)) - 1);
+  } else if (mode === "T") {
+    if (R === 0) return show("Time cannot be calculated when interest rate is zero.", true);
+    if (A < P) return show("Final amount must be at least equal to principal.", true);
+    T = Math.log(A / P) / (n * Math.log(1 + R / (100 * n)));
+  }
+
+  if (![P, R, T, A].every(isFinite)) return show("Values are outside the calculation range.", true);
+
+  const pad = s => s.padEnd(17);
+  show(
+    "RESULT\n\n" +
+    pad("Principal Amount") + ": Rs. " + fmt(P, 2) + "\n" +
+    pad("Interest Rate")    + ": " + R.toFixed(4) + " %\n" +
+    pad("Time Period")      + ": " + T.toFixed(4) + " years\n" +
+    pad("Compounding")      + ": " + freqName + "\n" +
+    "--------------------------------\n" +
+    pad("Final Amount")     + ": Rs. " + fmt(A, 2) + "\n" +
+    pad("Interest Earned")  + ": Rs. " + fmt(A - P, 2)
+  );
+}
+
+function clearAll(){
+  ids.forEach(i => $(i).value = "");
+  show("Enter three values and click Calculate.", false);
+}
+
+$("mode").addEventListener("change", syncMode);
+$("calc").addEventListener("click", calculate);
+$("clear").addEventListener("click", clearAll);
+document.addEventListener("keydown", e => { if (e.key === "Enter") calculate(); });
+syncMode();
+</script>
+</body>
+</html>
