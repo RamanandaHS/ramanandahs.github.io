@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Rook Polynomial Calculator</title>
+<style>
+:root{
+  --bg:#f6f7fb;--card:#ffffff;--text:#1d2433;--muted:#5b6478;--line:#d9deea;
+  --accent:#2f5bea;--accent-text:#ffffff;--sel:#2f5bea;--sel-text:#ffffff;
+  --forb:#eceef4;--forb-text:#9aa2b5;
+  box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#10131c;--card:#1a1f2c;--text:#e8ebf4;--muted:#9aa3b8;--line:#2d3446;
+    --accent:#6f8cff;--accent-text:#0d1220;--sel:#6f8cff;--sel-text:#0d1220;
+    --forb:#232938;--forb-text:#5d667c;color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#10131c;--card:#1a1f2c;--text:#e8ebf4;--muted:#9aa3b8;--line:#2d3446;
+  --accent:#6f8cff;--accent-text:#0d1220;--sel:#6f8cff;--sel-text:#0d1220;
+  --forb:#232938;--forb-text:#5d667c;color-scheme:dark;
+}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;line-height:1.5}
+.wrap{max-width:720px;margin:0 auto;padding:20px 16px 40px}
+h1{font-size:1.4rem;margin:0 0 4px}
+.sub{color:var(--muted);margin:0 0 16px;font-size:.95rem}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;margin-bottom:14px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.label{font-weight:600;margin-right:6px}
+button{font:inherit;cursor:pointer;border:1px solid var(--line);background:var(--card);color:var(--text);border-radius:10px;padding:8px 14px}
+button.on{background:var(--accent);color:var(--accent-text);border-color:var(--accent)}
+.boardbox{display:flex;justify-content:center;overflow-x:auto}
+.board{display:grid;gap:6px;width:min(100%,420px)}
+.sq{aspect-ratio:1;border-radius:10px;border:2px solid var(--line);font-size:1.1rem;font-weight:600;display:flex;align-items:center;justify-content:center;padding:0;user-select:none}
+.sq.sel{background:var(--sel);color:var(--sel-text);border-color:var(--sel)}
+.sq.forb{background:repeating-linear-gradient(45deg,var(--forb),var(--forb) 6px,transparent 6px,transparent 12px);color:var(--forb-text)}
+.hint{color:var(--muted);font-size:.88rem;margin-top:10px;text-align:center}
+.poly{font-size:1.35rem;font-weight:600;overflow-x:auto;padding:6px 0;font-family:"Cambria Math",Georgia,serif}
+table{border-collapse:collapse;width:100%;font-size:.95rem}
+th,td{border:1px solid var(--line);padding:6px 10px;text-align:center}
+th{background:var(--forb)}
+.small{color:var(--muted);font-size:.9rem}
+h2{font-size:1.05rem;margin:0 0 8px}
+.tablewrap{overflow-x:auto}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Rook Polynomial Calculator</h1>
+  <p class="sub">Choose a board size, then tap squares to include them. Unselected squares are forbidden.</p>
+
+  <div class="card">
+    <div class="row">
+      <span class="label">Board:</span>
+      <button data-n="3">3 × 3</button>
+      <button data-n="4">4 × 4</button>
+      <button data-n="5">5 × 5</button>
+    </div>
+    <div class="row" style="margin-top:10px">
+      <button id="all">Select all</button>
+      <button id="none">Clear</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="boardbox"><div class="board" id="board"></div></div>
+    <div class="hint">Coloured = selected (part of the board) · Hatched = forbidden</div>
+  </div>
+
+  <div class="card">
+    <h2>Rook polynomial of the selected board</h2>
+    <div class="poly" id="poly"></div>
+    <div class="small" id="sel"></div>
+    <div class="tablewrap" style="margin-top:12px"><table id="tbl"></table></div>
+    <p class="small" style="margin-bottom:0">r<sub>k</sub> is the number of ways to place k non-attacking rooks (no two in the same row or column) on the selected squares.</p>
+  </div>
+
+  <div class="card">
+    <h2>Rook polynomial of the forbidden squares</h2>
+    <div class="poly" id="poly2"></div>
+    <div class="small" id="arr"></div>
+  </div>
+</div>
+
+<script>
+var n = 3;
+var selected = new Set();
+
+function rookNumbers(set, n){
+  var dp = new Array(1 << n).fill(0);
+  dp[0] = 1;
+  for (var r = 0; r < n; r++){
+    var nd = dp.slice();
+    for (var mask = 0; mask < dp.length; mask++){
+      if (!dp[mask]) continue;
+      for (var c = 0; c < n; c++){
+        if (set.has(r * n + c) && !(mask & (1 << c))){
+          nd[mask | (1 << c)] += dp[mask];
+        }
+      }
+    }
+    dp = nd;
+  }
+  var res = new Array(n + 1).fill(0);
+  for (var m = 0; m < dp.length; m++){
+    var k = 0, t = m;
+    while (t){ k += t & 1; t >>= 1; }
+    res[k] += dp[m];
+  }
+  return res;
+}
+
+function polyHTML(r){
+  var parts = [];
+  for (var k = 0; k < r.length; k++){
+    if (!r[k]) continue;
+    if (k === 0){ parts.push("1"); continue; }
+    var coef = r[k] === 1 ? "" : String(r[k]);
+    var x = k === 1 ? "x" : "x<sup>" + k + "</sup>";
+    parts.push(coef + x);
+  }
+  return parts.join(" + ");
+}
+
+function fact(m){ var f = 1; for (var i = 2; i <= m; i++) f *= i; return f; }
+
+function render(){
+  var board = document.getElementById("board");
+  board.style.gridTemplateColumns = "repeat(" + n + ", 1fr)";
+  board.innerHTML = "";
+  for (var i = 0; i < n * n; i++){
+    (function(i){
+      var b = document.createElement("button");
+      b.className = "sq " + (selected.has(i) ? "sel" : "forb");
+      b.textContent = i + 1;
+      b.setAttribute("aria-pressed", selected.has(i));
+      b.setAttribute("aria-label", "Square " + (i + 1) + (selected.has(i) ? ", selected" : ", forbidden"));
+      b.onclick = function(){
+        if (selected.has(i)) selected.delete(i); else selected.add(i);
+        render();
+      };
+      board.appendChild(b);
+    })(i);
+  }
+  document.querySelectorAll("button[data-n]").forEach(function(b){
+    b.classList.toggle("on", Number(b.dataset.n) === n);
+  });
+
+  var r = rookNumbers(selected, n);
+  document.getElementById("poly").innerHTML = "R(x) = " + polyHTML(r);
+  var list = Array.from(selected).sort(function(a, b){ return a - b; }).map(function(v){ return v + 1; });
+  document.getElementById("sel").textContent = list.length
+    ? "Selected squares (" + list.length + "): " + list.join(", ")
+    : "No squares selected, so the board is empty.";
+
+  var h = "<tr><th>k</th>";
+  for (var k = 0; k <= n; k++) h += "<td>" + k + "</td>";
+  h += "</tr><tr><th>r<sub>k</sub></th>";
+  for (var k2 = 0; k2 <= n; k2++) h += "<td>" + r[k2] + "</td>";
+  h += "</tr>";
+  document.getElementById("tbl").innerHTML = h;
+
+  var forb = new Set();
+  for (var j = 0; j < n * n; j++) if (!selected.has(j)) forb.add(j);
+  var r2 = rookNumbers(forb, n);
+  document.getElementById("poly2").innerHTML = "R(x) = " + polyHTML(r2);
+  var total = 0;
+  for (var q = 0; q <= n; q++) total += (q % 2 ? -1 : 1) * r2[q] * fact(n - q);
+  document.getElementById("arr").textContent =
+    "Number of ways to place " + n + " non-attacking rooks avoiding the forbidden squares (equivalently, using only selected squares): " + total;
+}
+
+document.querySelectorAll("button[data-n]").forEach(function(b){
+  b.onclick = function(){ n = Number(b.dataset.n); selected = new Set(); render(); };
+});
+document.getElementById("all").onclick = function(){
+  selected = new Set(); for (var i = 0; i < n * n; i++) selected.add(i); render();
+};
+document.getElementById("none").onclick = function(){ selected = new Set(); render(); };
+render();
+</script>
+</body>
+</html>
