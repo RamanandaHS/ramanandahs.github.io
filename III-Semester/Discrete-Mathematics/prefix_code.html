@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Optimal Prefix Code – Huffman Coding</title>
+<style>
+:root{--blue:#1565c0;--blue2:#e3f0ff;--ink:#1b2a3a;--mut:#5b6b7b;--line:#cfdcec;--ok:#1b7f3b;--bad:#c62828}
+*{box-sizing:border-box}
+body{margin:0;font-family:"Segoe UI",Roboto,Arial,sans-serif;background:#f5f9ff;color:var(--ink);font-size:18px;line-height:1.5}
+header{background:linear-gradient(135deg,#0d47a1,#1e88e5);color:#fff;padding:22px 28px}
+header h1{margin:0;font-size:2rem}header p{margin:4px 0 0;opacity:.92}
+main{max-width:1200px;margin:auto;padding:20px}
+.card{background:#fff;border:1px solid var(--line);border-top:4px solid var(--blue);border-radius:10px;padding:18px 22px;margin-bottom:20px;box-shadow:0 2px 8px rgba(21,101,192,.08)}
+.card h2{margin:0 0 12px;color:var(--blue);font-size:1.3rem}
+input[type=text]{width:100%;max-width:520px;padding:10px 12px;font-size:1.2rem;border:2px solid var(--line);border-radius:8px;font-family:Consolas,monospace}
+input:focus{outline:none;border-color:var(--blue)}
+button{font-size:1rem;padding:10px 18px;margin:8px 8px 0 0;border:2px solid var(--blue);background:#fff;color:var(--blue);border-radius:8px;cursor:pointer;font-weight:600}
+button.p{background:var(--blue);color:#fff}button:hover{filter:brightness(.93)}button:disabled{opacity:.5;cursor:not-allowed}
+.err{color:var(--bad);font-weight:600;min-height:1.4em;margin-top:6px}
+table{border-collapse:collapse;width:100%;max-width:900px}
+th,td{border:1px solid var(--line);padding:7px 12px;text-align:center}
+th{background:var(--blue);color:#fff}tr:nth-child(even) td{background:#f3f8ff}
+td.m,.mono{font-family:Consolas,monospace}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px}
+.stat{background:var(--blue2);border-radius:10px;padding:12px 16px}
+.stat b{display:block;font-size:1.6rem;color:var(--blue)}
+.big{background:var(--blue);color:#fff}.big b{color:#fff;font-size:2.4rem}
+.bits{font-family:Consolas,monospace;background:#f3f8ff;border:1px solid var(--line);border-radius:8px;padding:10px 14px;word-break:break-all;font-size:1.15rem}
+#treeBox{overflow:auto;border:1px solid var(--line);border-radius:8px;background:#fbfdff;text-align:center}
+.chk{margin:4px 0}.ok{color:var(--ok);font-weight:700}.bad{color:var(--bad);font-weight:700}
+.note{background:#fff8e1;border-left:4px solid #f9a825;padding:8px 12px;border-radius:4px;font-size:.95rem;margin-top:10px}
+.edu h3{color:var(--blue);margin:14px 0 4px;font-size:1.1rem}
+#out{display:none}
+@media(max-width:700px){body{font-size:16px}}
+</style>
+</head>
+<body>
+<header><h1>Optimal Prefix Code using Huffman Coding</h1><p>Discrete Mathematics · Interactive demonstration for CSE students</p></header>
+<main>
+<section class="card">
+<h2>1. Enter a Sentence</h2>
+<label for="inp">Enter a sentence containing at most two words (repeated characters work best):</label><br>
+<input type="text" id="inp" placeholder="e.g. AAAAABBBCCDE" autocomplete="off">
+<div>
+<button class="p" id="gen">Generate Optimal Prefix Code</button>
+<button id="sample">Load Sample (AAAAABBBCCDE)</button>
+<button id="clr">Clear</button>
+<button id="rst">Reset</button>
+</div>
+<div class="err" id="err"></div>
+<div class="note">Characters are case-sensitive (A ≠ a). A space between two words counts as a character, shown as ␣.</div>
+</section>
+
+<div id="out">
+<section class="card"><h2>2. Character Frequency Analysis</h2><div id="freq"></div></section>
+<section class="card"><h2>3. Fixed-Length Binary Coding</h2><div id="fixed"></div></section>
+<section class="card"><h2>4–5. Huffman Coding Results</h2><div id="huff"></div></section>
+<section class="card"><h2>6. Huffman Tree</h2><p style="margin-top:0">Left branch = 0, right branch = 1. Blue squares are leaves (character : frequency); circles are internal nodes (sum of child frequencies).</p><div id="treeBox"></div></section>
+<section class="card"><h2>7. Encoded Sentence</h2>
+<p><b>With spaces between character codes:</b></p><div class="bits" id="enc1"></div>
+<p><b>Continuous binary sequence:</b></p><div class="bits" id="enc2"></div>
+<button class="p" id="dec">Decode</button>
+<div id="decOut"></div></section>
+<section class="card"><h2>8. Compression Comparison</h2><div id="cmp"></div>
+<div class="note"><b>Important:</b> only the encoded data bits are compared. A real compressed file must also store or transmit the Huffman tree (or code table), so actual savings are smaller, especially for short inputs.</div></section>
+<section class="card"><h2>Verification</h2><div id="ver"></div></section>
+</div>
+
+<section class="card edu"><h2>Educational Explanation</h2>
+<h3>What is a prefix code?</h3><p>A set of codewords in which no codeword is a prefix of another. Such a code can be decoded uniquely, left to right, with no separators, because a codeword ends exactly when a leaf of the code tree is reached.</p>
+<h3>Why is Huffman coding optimal?</h3><p>Among all prefix codes for the given frequencies, Huffman's algorithm minimises the weighted path length Σ(frequency × code length). The proof uses induction: two least-frequent symbols can always be placed as sibling deepest leaves of some optimal tree, and merging them reduces the problem to one with a smaller alphabet.</p>
+<h3>Why are shorter codes given to frequent characters?</h3><p>Each occurrence costs its code length in bits. Giving short codes to characters that occur often reduces the total Σ(frequency × length); rare characters can afford long codes.</p>
+<h3>How does Huffman coding help in data compression?</h3><p>Fixed-length codes spend the same number of bits on every symbol. Huffman coding adapts code lengths to the actual symbol frequencies, so skewed data needs fewer bits overall, without losing any information (lossless).</p>
+<h3>Where is Huffman coding used?</h3><p>ZIP commonly uses the DEFLATE algorithm, which combines LZ77 and Huffman coding. Huffman coding is also used in gzip and PNG (DEFLATE), in JPEG and MP3 entropy-coding stages, and in many network and file-format compressors.</p>
+</section>
+</main>
+
+<script>
+(function(){
+const $=id=>document.getElementById(id);
+const esc=s=>s.replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const dc=c=>c===' '?'␣':esc(c);
+let S=null;
+
+function build(freq){
+  let id=0;
+  let nodes=freq.map(([ch,f])=>({ch,f,id:id++,l:null,r:null}));
+  while(nodes.length>1){
+    nodes.sort((a,b)=>a.f-b.f||a.id-b.id);   // tie-break: older node (smaller id) first
+    const a=nodes.shift(),b=nodes.shift();
+    nodes.push({ch:null,f:a.f+b.f,id:id++,l:a,r:b}); // first = left (0), second = right (1)
+  }
+  return nodes[0];
+}
+function assign(n,p,codes){
+  if(!n.l){codes[n.ch]=p||'0';return}
+  assign(n.l,p+'0',codes);assign(n.r,p+'1',codes);
+}
+function decode(bits,root){
+  let out='',n=root;
+  if(!root.l){for(const b of bits)out+=root.ch;return out}
+  for(const b of bits){
+    n=b==='0'?n.l:n.r;
+    if(!n.l){out+=n.ch;n=root}
+  }
+  return out;
+}
+function table(head,rows){
+  return '<table><tr>'+head.map(h=>'<th>'+h+'</th>').join('')+'</tr>'+
+    rows.map(r=>'<tr>'+r.map(c=>'<td>'+c+'</td>').join('')+'</tr>').join('')+'</table>';
+}
+function drawTree(root){
+  const HS=84,VS=92,R=26,PAD=50;
+  let leaf=0,maxD=0;
+  (function lay(n,d){
+    n.d=d;maxD=Math.max(maxD,d);
+    if(!n.l){n.x=leaf++*HS;return}
+    lay(n.l,d+1);lay(n.r,d+1);
+    n.x=(n.l.x+n.r.x)/2;
+  })(root,0);
+  const W=Math.max((leaf-1)*HS+2*PAD,200),H=maxD*VS+2*PAD;
+  let e='',v='';
+  (function walk(n){
+    const X=n.x+PAD,Y=n.d*VS+PAD;
+    if(n.l){
+      [[n.l,'0'],[n.r,'1']].forEach(([c,b])=>{
+        const cx=c.x+PAD,cy=c.d*VS+PAD;
+        e+=`<line x1="${X}" y1="${Y}" x2="${cx}" y2="${cy}" stroke="#1565c0" stroke-width="2.5"/>`;
+        const mx=(X+cx)/2+(b==='0'?-12:12),my=(Y+cy)/2;
+        e+=`<circle cx="${mx}" cy="${my}" r="11" fill="#fff" stroke="#f9a825" stroke-width="2"/><text x="${mx}" y="${my+5}" text-anchor="middle" font-size="15" font-weight="700" fill="#b26a00">${b}</text>`;
+      });
+      v+=`<circle cx="${X}" cy="${Y}" r="${R-4}" fill="#e3f0ff" stroke="#1565c0" stroke-width="2.5"/><text x="${X}" y="${Y+6}" text-anchor="middle" font-size="18" font-weight="700" fill="#0d47a1">${n.f}</text>`;
+      walk(n.l);walk(n.r);
+    }else{
+      v+=`<rect x="${X-R}" y="${Y-R}" width="${2*R}" height="${2*R}" rx="8" fill="#1565c0"/><text x="${X}" y="${Y-3}" text-anchor="middle" font-size="19" font-weight="700" fill="#fff" font-family="Consolas,monospace">${dc(n.ch)}</text><text x="${X}" y="${Y+17}" text-anchor="middle" font-size="14" fill="#cfe5ff">${n.f}</text>`;
+    }
+  })(root);
+  $('treeBox').innerHTML=`<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">${e}${v}</svg>`;
+}
+function generate(){
+  const raw=$('inp').value.trim().replace(/\s+/g,' ');
+  $('err').textContent='';
+  if(!raw){$('err').textContent='Please enter a sentence.';return}
+  if(raw.split(' ').length>2){$('err').textContent='Please enter at most two words.';return}
+  const m=new Map();
+  for(const c of raw)m.set(c,(m.get(c)||0)+1);
+  const freq=[...m.entries()].sort((a,b)=>a[0]<b[0]?-1:1);
+  const N=raw.length,n=freq.length;
+  const root=build(freq),codes={};
+  assign(root,'',codes);
+  const fb=n===1?1:Math.ceil(Math.log2(n));
+  const fixedTotal=N*fb;
+  const fcode={};freq.forEach(([c],i)=>fcode[c]=i.toString(2).padStart(fb,'0'));
+  const hTotal=freq.reduce((s,[c,f])=>s+f*codes[c].length,0);
+
+  $('freq').innerHTML=table(['Character','Frequency'],freq.map(([c,f])=>['<span class="mono">'+dc(c)+'</span>',f]))+
+    `<p>Total characters: <b>${N}</b> &nbsp;|&nbsp; Distinct characters: <b>${n}</b></p>`;
+  $('fixed').innerHTML=`<p>Bits per character = ⌈log₂(${n})⌉ = <b>${fb}</b>${n===1?' (log₂1 = 0, so 1 bit is used in practice)':''}<br>Total bits = ${N} × ${fb} = <b>${fixedTotal}</b></p>`+
+    table(['Character','Fixed-Length Code'],freq.map(([c])=>['<span class="mono">'+dc(c)+'</span>','<span class="mono">'+fcode[c]+'</span>']));
+  $('huff').innerHTML=table(['Character','Frequency','Huffman Code','Code Length','Total Bits'],
+    freq.map(([c,f])=>['<span class="mono">'+dc(c)+'</span>',f,'<span class="mono">'+codes[c]+'</span>',codes[c].length,f*codes[c].length]))+
+    `<p>Total Huffman bits = Σ (frequency × code length) = <b>${freq.map(([c,f])=>f+'×'+codes[c].length).join(' + ')} = ${hTotal}</b></p>
+     <p style="font-size:.95rem;color:#5b6b7b">Tie-breaking: nodes with equal frequency are taken in creation order (leaves in character order, then merged nodes); the first node chosen becomes the left (0) child.</p>`;
+  drawTree(root);
+  const parts=[...raw].map(c=>codes[c]);
+  const enc=parts.join('');
+  $('enc1').textContent=parts.join(' ');
+  $('enc2').textContent=enc;
+  $('decOut').innerHTML='';
+  const saved=fixedTotal-hTotal,pct=fixedTotal?saved/fixedTotal*100:0;
+  $('cmp').innerHTML=`<div class="grid">
+    <div class="stat">Original characters<b>${N}</b></div>
+    <div class="stat">Distinct characters<b>${n}</b></div>
+    <div class="stat">Fixed-length bits<b>${fixedTotal}</b></div>
+    <div class="stat">Huffman bits<b>${hTotal}</b></div>
+    <div class="stat">Bits saved<b>${saved}</b></div>
+    <div class="stat big">Percentage reduction<b>${pct.toFixed(2)}%</b></div></div>
+    <p>Percentage reduction = (${fixedTotal} − ${hTotal}) / ${fixedTotal} × 100 = ${pct.toFixed(2)}%</p>`;
+  // verification
+  const cs=Object.values(codes);let pf=true;
+  for(let i=0;i<cs.length;i++)for(let j=0;j<cs.length;j++)if(i!==j&&cs[j].startsWith(cs[i]))pf=false;
+  const kraft=cs.reduce((s,c)=>s+Math.pow(2,-c.length),0);
+  const dec=decode(enc,root);
+  const ok=dec===raw;
+  $('ver').innerHTML=
+    `<div class="chk">Prefix-free: <span class="${pf?'ok':'bad'}">${pf?'✔ Yes':'✘ No'}</span></div>
+     <div class="chk">Kraft sum Σ 2<sup>−length</sup> = ${kraft}${n>1?' (= 1 for a full binary tree)':' (single symbol: code "0" is a special case)'}</div>
+     <div class="chk">Weighted path length (minimum) = <b>${hTotal}</b></div>
+     <div class="chk">Round-trip decode equals original: <span class="${ok?'ok':'bad'}">${ok?'✔ Yes':'✘ No'}</span></div>`;
+  S={raw,root,enc};
+  $('out').style.display='block';
+  $('out').scrollIntoView({behavior:'smooth'});
+}
+function doDecode(){
+  if(!S)return;
+  const r=decode(S.enc,S.root),ok=r===S.raw;
+  $('decOut').innerHTML=`<p><b>Decoded sentence:</b></p><div class="bits" style="font-size:1.4rem">${esc(r).replace(/ /g,'&nbsp;')}</div>
+   <p class="${ok?'ok':'bad'}">${ok?'✔ Decoded text is identical to the original — Huffman coding is lossless.':'✘ Mismatch!'}</p>`;
+}
+function clearAll(keepInput){
+  if(!keepInput)$('inp').value='';
+  $('err').textContent='';$('out').style.display='none';S=null;
+}
+$('gen').onclick=generate;
+$('dec').onclick=doDecode;
+$('clr').onclick=()=>{$('inp').value='';$('err').textContent='';$('inp').focus()};
+$('rst').onclick=()=>{clearAll();$('inp').focus();window.scrollTo({top:0,behavior:'smooth'})};
+$('sample').onclick=()=>{$('inp').value='AAAAABBBCCDE';generate()};
+$('inp').addEventListener('keydown',e=>{if(e.key==='Enter')generate()});
+})();
+</script>
+</body>
+</html>
