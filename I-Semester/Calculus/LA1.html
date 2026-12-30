@@ -28,6 +28,8 @@ th,td{border:1px solid var(--line);padding:6px 10px;text-align:left}
 button{font:inherit;padding:6px 14px;margin:6px 8px 0 0;border-radius:6px;border:1px solid var(--ink);background:var(--card);color:var(--ink);cursor:pointer}
 .res{border-top:1px dashed var(--line);margin-top:10px}
 [hidden]{display:none}
+.row{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:8px 0}
+input{font:inherit;width:4.2em;padding:4px 6px;text-align:right;background:var(--card);color:var(--ink);border:1px solid var(--mute);border-radius:5px}
 </style>
 </head>
 <body>
@@ -53,6 +55,14 @@ button{font:inherit;padding:6px 14px;margin:6px 8px 0 0;border-radius:6px;border
 <p>In each example, try predicting the ranks first, then reveal the row operations one at a time. Highlighted entries are pivots.</p>
 <div id="ex"></div>
 
+<h2>Solve your own 3×3 system</h2>
+<div class="box">
+<p>Enter the coefficients and right-hand sides. Integers, decimals and fractions such as 3/4 are accepted. An empty box counts as 0.</p>
+<div id="in"></div>
+<button id="go">Check and solve</button><button id="clr">Clear</button>
+</div>
+<div id="out" aria-live="polite"></div>
+
 <h2>Points to remember</h2>
 <div class="box">
 <ul>
@@ -71,16 +81,17 @@ const E=[
 ["i","Infinitely many solutions (4×4)",[[1,1,1,1,4],[1,2,3,4,10],[2,3,4,5,14],[1,3,5,7,16]],"Let z = s, w = t. Then y = 6 − 2s − 3t and x = s + 2t − 2, for any real s, t."],
 ["n","No solution (4×4)",[[1,1,1,1,4],[1,2,3,4,10],[1,-1,1,-1,2],[2,3,4,5,15]],"A row reads 0 = k with k ≠ 0, so the equations contradict each other. Notice that equation 4 has the left side of (1)+(2), but 15 ≠ 4 + 10."]
 ];
-const gcd=(a,b)=>b?gcd(b,a%b):Math.abs(a);
+const abs=x=>x<0?-x:x;
+const gcd=(a,b)=>b?gcd(b,a%b):abs(a);
 const N=v=>String(v).replace("-","−");
 function matrix(M,piv){
  return '<span class="m"><table>'+M.map((r,i)=>"<tr>"+r.map((v,j)=>`<td class="${piv[i]===j?"p":""}">${N(v)}</td>`).join("")+"</tr>").join("")+"</table></span>";
 }
 function reduce(start){
- const M=start.map(r=>[...r]),n=M[0].length-1,piv={},steps=[];
+ const M=start.map(r=>r.map(x=>BigInt(x))),n=M[0].length-1,piv={},steps=[];
  let r=0;
  for(let c=0;c<=n&&r<M.length;c++){
-  let p=M.findIndex((row,i)=>i>=r&&row[c]!==0);
+  let p=M.findIndex((row,i)=>i>=r&&row[c]!=0);
   if(p<0)continue;
   const ops=[];
   if(p!==r){[M[r],M[p]]=[M[p],M[r]];ops.push(`R${r+1} ↔ R${p+1}`)}
@@ -91,15 +102,15 @@ function reduce(start){
    let a=M[r][c]/g,b=M[i][c]/g;
    if(a<0){a=-a;b=-b}
    M[i]=M[i].map((v,j)=>a*v-b*M[r][j]);
-   ops.push(`R${i+1} → ${a===1?"":a}R${i+1} ${b<0?"+":"−"} ${Math.abs(b)===1?"":Math.abs(b)}R${r+1}`);
-   const d=M[i].reduce((x,y)=>gcd(x,y),0);
+   ops.push(`R${i+1} → ${a==1?"":a}R${i+1} ${b<0?"+":"−"} ${abs(b)==1?"":abs(b)}R${r+1}`);
+   const d=M[i].reduce((x,y)=>gcd(x,y),0n);
    if(d>1){M[i]=M[i].map(v=>v/d);ops.push(`R${i+1} → R${i+1} ÷ ${d}`)}
   }
   if(ops.length)steps.push({ops,M:M.map(x=>[...x]),piv:{...piv}});
   r++;
  }
  const cols=Object.values(piv);
- return {steps,n,aug:cols.length,a:cols.filter(c=>c<n).length};
+ return {M,piv,steps,n,aug:cols.length,a:cols.filter(c=>c<n).length};
 }
 E.forEach(([type,title,M,answer])=>{
  const R=reduce(M),v="xyzw";
@@ -117,6 +128,70 @@ E.forEach(([type,title,M,answer])=>{
  reset.onclick=()=>{hid.forEach(e=>e.hidden=true);sync()};
  document.getElementById("ex").append(s);
 });
+
+// Exact fractions as [numerator, denominator]
+const F=(p,q=1n)=>{const g=gcd(p,q)*(q<0n?-1n:1n);return [p/g,q/g]};
+const show=([p,q])=>N(q==1n?p:p+"/"+q);
+function parse(t){
+ t=t.trim().replace(/−/g,"-")||"0";
+ let m=t.match(/^([+-]?\d+)\s*\/\s*(\d+)$/);
+ if(m)return BigInt(m[2])?F(BigInt(m[1]),BigInt(m[2])):null;
+ m=t.match(/^([+-]?)(\d*)\.?(\d*)$/);
+ if(!m||!(m[2]+m[3]))return null;
+ return F(BigInt(m[1]+m[2]+m[3]),10n**BigInt(m[3].length));
+}
+// Back substitution; each unknown is [constant, coefficient of each parameter]
+function solve(R){
+ const cols=Object.values(R.piv),free=[0,1,2].filter(c=>!cols.includes(c)),names=["t"];
+ if(free.length>1)names.unshift("s");
+ if(free.length>2)names.unshift("r");
+ const x=[];
+ free.forEach((c,k)=>x[c]=[F(0n),...free.map((_,j)=>F(j===k?1n:0n))]);
+ for(let r=cols.length-1;r>=0;r--){
+  const c=R.piv[r],row=R.M[r];
+  let e=[F(row[3]),...free.map(()=>F(0n))];
+  for(let j=c+1;j<3;j++)e=e.map(([p,q],k)=>F(p*x[j][k][1]-row[j]*x[j][k][0]*q,q*x[j][k][1]));
+  x[c]=e.map(([p,q])=>F(p,q*row[c]));
+ }
+ return {x,free,names};
+}
+function text(e,names){
+ let out="";
+ e.forEach((f,k)=>{
+  if(!f[0])return;
+  const neg=f[0]<0n,a=[abs(f[0]),f[1]],name=k?names[k-1]:"";
+  const body=name?(a[0]==1n&&a[1]==1n?name:(a[1]==1n?show(a):"("+show(a)+")")+name):show(a);
+  out+=out?(neg?" − ":" + ")+body:(neg?"−":"")+body;
+ });
+ return out||"0";
+}
+const box=document.getElementById("in"),out=document.getElementById("out");
+for(let i=0;i<3;i++){
+ box.insertAdjacentHTML("beforeend",'<div class="row">'+["x +","y +","z =",""].map((l,j)=>`<input aria-label="Equation ${i+1}, ${j<3?"coefficient of "+"xyz"[j]:"right-hand side"}"> ${l}`).join(" ")+"</div>");
+}
+const inputs=[...box.querySelectorAll("input")];
+[[1,1,1,6],[1,2,3,14],[2,3,4,20]].flat().forEach((v,i)=>inputs[i].value=v);
+document.getElementById("clr").onclick=()=>{inputs.forEach(e=>e.value="");out.innerHTML=""};
+box.oninput=()=>out.innerHTML="";
+document.getElementById("go").onclick=()=>{
+ const vals=inputs.map(e=>parse(e.value));
+ const bad=vals.indexOf(null);
+ if(bad>=0){out.innerHTML=`<div class="box">Equation ${Math.floor(bad/4)+1} has an entry that is not a number. Use values like 2, −1.5 or 3/4.</div>`;inputs[bad].focus();return}
+ const M=[0,1,2].map(i=>{
+  const row=vals.slice(4*i,4*i+4),l=row.reduce((a,[,q])=>a/gcd(a,q)*q,1n);
+  return row.map(([p,q])=>p*(l/q));
+ });
+ const R=reduce(M),scaled=vals.some(v=>v[1]!=1n);
+ let type="n",title="No solution (inconsistent)",body=`<p>ρ(A) &lt; ρ[A|B], so the equations contradict each other.</p>`;
+ if(R.a===R.aug){
+  const {x,free,names}=solve(R);
+  type=free.length?"i":"u";
+  title=free.length?"Infinitely many solutions (consistent)":"Unique solution (consistent)";
+  body=(free.length?`<p>ρ(A) = ρ[A|B] = ${R.a} &lt; 3, with ${free.length} free parameter(s): ${free.map((c,k)=>"xyz"[c]+" = "+names[k]).join(", ")}, any real value(s).</p>`:`<p>ρ(A) = ρ[A|B] = 3 = number of unknowns.</p>`)
+  +"<p><b>"+x.map((e,i)=>"xyz"[i]+" = "+text(e,names)).join("<br>")+"</b></p>";
+ }
+ out.innerHTML=`<div class="box ex ${type}"><h3>${title}</h3><p><b>ρ(A) = ${R.a}, ρ[A|B] = ${R.aug}</b></p>${body}<p>Row reduction${scaled?" (rows first multiplied to clear fractions)":""}:</p><div class="step"><span class="op">[A | B]</span>${matrix(M,{})}</div>${R.steps.map(t=>`<div class="step"><span class="op">${t.ops.join("<br>")}</span>${matrix(t.M,t.piv)}</div>`).join("")}</div>`;
+};
 </script>
 </body>
 </html>
