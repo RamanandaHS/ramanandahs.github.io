@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Consistency of Linear Systems</title>
+<style>
+:root{color-scheme:light dark;--bg:#f6f8fb;--card:#fff;--ink:#17233a;--mute:#56627a;--line:#cfd8e6;--u:#176b4d;--i:#2455b8;--n:#b0283a;--hl:#fff1b8}
+@media(prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#101826;--card:#182235;--ink:#e8edf6;--mute:#a8b4ca;--line:#33425c;--u:#63d3a6;--i:#8db2ff;--n:#ff8b98;--hl:#55491a}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.6 Georgia,"Times New Roman",serif}
+main{max-width:820px;margin:auto;padding:24px 16px 60px}
+h1{font-size:2rem;line-height:1.2;margin:.2em 0}
+h2{margin:2em 0 .4em;border-bottom:2px solid var(--line)}
+.box{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:14px 18px;margin:14px 0;overflow-x:auto}
+table{border-collapse:collapse;width:100%}
+th,td{border:1px solid var(--line);padding:6px 10px;text-align:left}
+.u{--c:var(--u)}.i{--c:var(--i)}.n{--c:var(--n)}
+.ex{border-left:6px solid var(--c)}
+.ex h3{margin:0;color:var(--c)}
+.m{display:inline-block;vertical-align:middle;border:2px solid var(--ink);border-top:0;border-bottom:0;border-radius:8px;margin:6px 10px 6px 0}
+.m table{width:auto;font-variant-numeric:tabular-nums}
+.m td{border:0;text-align:right;padding:1px 9px;min-width:2.6em}
+.m td:last-child{border-left:2px solid var(--mute)}
+.m td.p{background:var(--hl);font-weight:bold}
+.step{margin:8px 0;white-space:nowrap}
+.op{display:inline-block;vertical-align:middle;margin-right:12px;color:var(--mute);min-width:11em}
+button{font:inherit;padding:6px 14px;margin:6px 8px 0 0;border-radius:6px;border:1px solid var(--ink);background:var(--card);color:var(--ink);cursor:pointer}
+.res{border-top:1px dashed var(--line);margin-top:10px}
+[hidden]{display:none}
+</style>
+</head>
+<body>
+<main>
+<h1>Consistency of a system of linear equations</h1>
+<p>A system <b>AX = B</b> is <b>consistent</b> if it has at least one solution, and <b>inconsistent</b> if it has none. We can decide this without guessing, by comparing two ranks.</p>
+
+<div class="box">
+<p><b>A</b> is the coefficient matrix and <b>[A | B]</b> is the augmented matrix. Reduce [A | B] to row echelon form using elementary row operations. The <b>rank</b> is the number of non-zero rows. Let <b>n</b> be the number of unknowns.</p>
+<table>
+<tr><th>Condition</th><th>Conclusion</th></tr>
+<tr class="u"><td>ρ(A) = ρ[A|B] = n</td><td style="color:var(--c)">Consistent: unique solution</td></tr>
+<tr class="i"><td>ρ(A) = ρ[A|B] = r &lt; n</td><td style="color:var(--c)">Consistent: infinitely many solutions, with n − r free parameters</td></tr>
+<tr class="n"><td>ρ(A) &lt; ρ[A|B]</td><td style="color:var(--c)">Inconsistent: no solution</td></tr>
+</table>
+<p>An inconsistent system shows a row <b>[0 0 … 0 | k]</b> with k ≠ 0, which says 0 = k.</p>
+</div>
+
+<div class="box">
+<p><b>Geometric picture (3 unknowns).</b> Each equation is a plane. A unique solution means the three planes meet at one point. Infinitely many means they share a line or a whole plane. No solution means no point lies on all three, for example two parallel planes, or three planes forming a triangular prism.</p>
+</div>
+
+<p>In each example, try predicting the ranks first, then reveal the row operations one at a time. Highlighted entries are pivots.</p>
+<div id="ex"></div>
+
+<h2>Points to remember</h2>
+<div class="box">
+<ul>
+<li>ρ[A|B] can never be smaller than ρ(A).</li>
+<li>For a square system, det A ≠ 0 guarantees a unique solution. If det A = 0, there may be either no solution or infinitely many, so check the ranks.</li>
+<li>A homogeneous system AX = 0 is always consistent, since X = 0 satisfies it. It has non-trivial solutions exactly when ρ(A) &lt; n.</li>
+</ul>
+</div>
+</main>
+<script>
+const E=[
+["u","Unique solution (3×3)",[[1,1,1,6],[2,-1,1,3],[1,2,-1,2]],"x = 1, y = 2, z = 3 (by back substitution)."],
+["i","Infinitely many solutions (3×3)",[[1,1,1,6],[1,2,3,14],[2,3,4,20]],"Let z = t. Then y = 8 − 2t and x = t − 2, for any real t."],
+["n","No solution (3×3)",[[1,1,1,6],[1,2,3,14],[2,3,4,25]],"The last row says 0 = 5, which is impossible."],
+["u","Unique solution (4×4)",[[1,1,1,1,10],[2,1,-1,1,5],[1,-1,2,1,9],[1,2,1,-1,4]],"x = 1, y = 2, z = 3, w = 4 (by back substitution)."],
+["i","Infinitely many solutions (4×4)",[[1,1,1,1,4],[1,2,3,4,10],[2,3,4,5,14],[1,3,5,7,16]],"Let z = s, w = t. Then y = 6 − 2s − 3t and x = s + 2t − 2, for any real s, t."],
+["n","No solution (4×4)",[[1,1,1,1,4],[1,2,3,4,10],[1,-1,1,-1,2],[2,3,4,5,15]],"A row reads 0 = k with k ≠ 0, so the equations contradict each other. Notice that equation 4 has the left side of (1)+(2), but 15 ≠ 4 + 10."]
+];
+const gcd=(a,b)=>b?gcd(b,a%b):Math.abs(a);
+const N=v=>String(v).replace("-","−");
+function matrix(M,piv){
+ return '<span class="m"><table>'+M.map((r,i)=>"<tr>"+r.map((v,j)=>`<td class="${piv[i]===j?"p":""}">${N(v)}</td>`).join("")+"</tr>").join("")+"</table></span>";
+}
+function reduce(start){
+ const M=start.map(r=>[...r]),n=M[0].length-1,piv={},steps=[];
+ let r=0;
+ for(let c=0;c<=n&&r<M.length;c++){
+  let p=M.findIndex((row,i)=>i>=r&&row[c]!==0);
+  if(p<0)continue;
+  const ops=[];
+  if(p!==r){[M[r],M[p]]=[M[p],M[r]];ops.push(`R${r+1} ↔ R${p+1}`)}
+  piv[r]=c;
+  for(let i=r+1;i<M.length;i++){
+   if(!M[i][c])continue;
+   const g=gcd(M[r][c],M[i][c]);
+   let a=M[r][c]/g,b=M[i][c]/g;
+   if(a<0){a=-a;b=-b}
+   M[i]=M[i].map((v,j)=>a*v-b*M[r][j]);
+   ops.push(`R${i+1} → ${a===1?"":a}R${i+1} ${b<0?"+":"−"} ${Math.abs(b)===1?"":Math.abs(b)}R${r+1}`);
+   const d=M[i].reduce((x,y)=>gcd(x,y),0);
+   if(d>1){M[i]=M[i].map(v=>v/d);ops.push(`R${i+1} → R${i+1} ÷ ${d}`)}
+  }
+  if(ops.length)steps.push({ops,M:M.map(x=>[...x]),piv:{...piv}});
+  r++;
+ }
+ const cols=Object.values(piv);
+ return {steps,n,aug:cols.length,a:cols.filter(c=>c<n).length};
+}
+E.forEach(([type,title,M,answer])=>{
+ const R=reduce(M),v="xyzw";
+ const eqs=M.map(row=>row.slice(0,-1).map((c,j)=>c?(c<0?" − ":" + ")+(Math.abs(c)===1?"":Math.abs(c))+v[j]:"").join("").replace(/^ \+ /,"")+" = "+row.at(-1));
+ const verdict=R.a<R.aug?"so ρ(A) &lt; ρ[A|B]: inconsistent.":R.a===R.n?`= n = ${R.n}: consistent, unique solution.`:`&lt; n = ${R.n}: consistent, ${R.n-R.a} free parameter(s).`;
+ const s=document.createElement("section");
+ s.className="box ex "+type;
+ s.innerHTML=`<h3>${title}</h3><p>${eqs.join("<br>")}</p><div class="step"><span class="op">[A | B]</span>${matrix(M,{})}</div>`
+ +R.steps.map(t=>`<div class="step s" hidden><span class="op">${t.ops.join("<br>")}</span>${matrix(t.M,t.piv)}</div>`).join("")
+ +`<div class="res" hidden><p><b>ρ(A) = ${R.a}, ρ[A|B] = ${R.aug}</b>, ${verdict}</p><p>${answer}</p></div><button>Show next step</button><button>Show all</button><button>Reset</button>`;
+ const hid=[...s.querySelectorAll(".s,.res")],[next,all,reset]=s.querySelectorAll("button");
+ const sync=()=>next.disabled=all.disabled=hid.every(e=>!e.hidden);
+ next.onclick=()=>{const e=hid.find(e=>e.hidden);if(e)e.hidden=false;sync()};
+ all.onclick=()=>{hid.forEach(e=>e.hidden=false);sync()};
+ reset.onclick=()=>{hid.forEach(e=>e.hidden=true);sync()};
+ document.getElementById("ex").append(s);
+});
+</script>
+</body>
+</html>
